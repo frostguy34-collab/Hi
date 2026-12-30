@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sage-bg: #E5E8CE;
+  --color-sage-surface: #F4F5E8;
+  --color-sage-border: #C9CEB2;
+  --color-sage-ink: #172033;
+  --color-sage-muted: #526058;
+  --color-sage-accent: #789575;
+  --color-sage-accent-hover: #5E785B;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: #E5E8CE;
+    color: #172033;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Smooth offscreen rendering for long conversations */
+.chat-row-opt {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 120px;
+}
+
+/* Subtle calm scrollbars matching sage palette */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 149, 117, 0.34);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(94, 120, 91, 0.52);
+}
+
+/* Calm highlight.js tokens harmonized with warm ivory & muted forest sage */
+.hljs {
+  display: block;
+  overflow-x: auto;
+  color: #1E293B;
+  background: transparent;
+}
+.hljs-comment,
+.hljs-quote {
+  color: #6B7B6B;
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal {
+  color: #466844;
+  font-weight: 500;
+}
+.hljs-string,
+.hljs-doctag,
+.hljs-attr {
+  color: #2C5E50;
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable,
+.hljs-template-variable {
+  color: #8A5332;
+}
+.hljs-title,
+.hljs-section,
+.hljs-selector-id,
+.hljs-name {
+  color: #1E4466;
+  font-weight: 500;
+}
+.hljs-built_in,
+.hljs-type,
+.hljs-class .hljs-title {
+  color: #5C4B7D;
+}
+.hljs-meta,
+.hljs-attribute {
+  color: #695B2B;
+}

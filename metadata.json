@@ -1,0 +1,6 @@
+{
+  "name": "Anti Code by PS Devs",
+  "description": "Calm sage-themed AI assistant and live coding studio with streaming chat, web research, vision-to-website generation, image creation, voice mode, AST inspection, live HTML preview, Firebase sync, and offline PWA support.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

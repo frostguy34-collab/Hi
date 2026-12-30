@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile and display name preferences isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Google account display name."
+        },
+        "preferredName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "User-customized preferred greeting name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified account email address (PII, owner-only)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "Optional profile avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "preferredName", "email", "createdAt", "updatedAt"]
+    },
+    "ChatProject": {
+      "title": "Chat Project",
+      "description": "A conversation workspace containing messages and generated live artifact files.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Chat identifier matching the document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the chat owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Conversation title."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["standard", "architecture", "research", "image"],
+          "description": "Active assistant mode for the chat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "title", "mode", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Individual user or assistant message without raw binary images (stored in IndexedDB).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Message identifier matching the document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "chatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent chat identifier."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Author role."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Markdown text content of the message."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["standard", "architecture", "research", "image"],
+          "description": "Mode used for this message."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Optional bounded list of verified web research source citations (max 30)."
+        },
+        "visualEssence": {
+          "type": "object",
+          "description": "Optional extracted visual palette, mood, typography, and layout summary."
+        },
+        "imageMeta": {
+          "type": "object",
+          "description": "Optional metadata pointing to locally cached IndexedDB generated image."
+        },
+        "attachmentNames": {
+          "type": "array",
+          "description": "Optional bounded list of attached file names (max 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was recorded."
+        }
+      },
+      "required": ["id", "ownerId", "chatId", "role", "content", "mode", "createdAt"]
+    },
+    "ArtifactFile": {
+      "title": "Artifact File",
+      "description": "Code, HTML, CSS, Markdown, or Mermaid file attached to a chat's live artifact panel.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "File identifier matching the document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "chatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent chat identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Filename including extension."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Syntax highlighting / artifact language identifier."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 300000,
+          "description": "Source code or document text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "chatId", "name", "language", "content", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document storing PII (email) and preferred display name."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatProject" },
+      "description": "Owner-only chat workspace metadata."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Ordered chat messages for a workspace without raw binary image blobs."
+    },
+    "/users/{userId}/chats/{chatId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/ArtifactFile" },
+      "description": "Live coding studio files belonging to a chat workspace."
+    }
+  }
+}

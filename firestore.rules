@@ -1,0 +1,285 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMode(mode) {
+      return mode is string && mode in ['standard', 'architecture', 'research', 'image'];
+    }
+
+    function isValidOptionalPhotoURL(data) {
+      return !('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024);
+    }
+
+    function isValidSources(data) {
+      return !('sources' in data) || (
+        data.sources is list &&
+        data.sources.size() <= 30 &&
+        (data.sources.size() == 0 || (
+          data.sources[0] is map &&
+          data.sources[0].keys().hasOnly(['url', 'title']) &&
+          data.sources[0].url is string &&
+          data.sources[0].url.size() <= 1024
+        ))
+      );
+    }
+
+    function isValidVisualEssence(data) {
+      return !('visualEssence' in data) || (
+        data.visualEssence is map &&
+        data.visualEssence.keys().hasOnly(['palette', 'mood', 'typography', 'sections', 'summary']) &&
+        (!('mood' in data.visualEssence) || (data.visualEssence.mood is string && data.visualEssence.mood.size() <= 200)) &&
+        (!('typography' in data.visualEssence) || (data.visualEssence.typography is string && data.visualEssence.typography.size() <= 300)) &&
+        (!('summary' in data.visualEssence) || (data.visualEssence.summary is string && data.visualEssence.summary.size() <= 1000)) &&
+        (!('palette' in data.visualEssence) || (data.visualEssence.palette is list && data.visualEssence.palette.size() <= 12 && (data.visualEssence.palette.size() == 0 || data.visualEssence.palette[0] is string))) &&
+        (!('sections' in data.visualEssence) || (data.visualEssence.sections is list && data.visualEssence.sections.size() <= 16 && (data.visualEssence.sections.size() == 0 || data.visualEssence.sections[0] is string)))
+      );
+    }
+
+    function isValidImageMeta(data) {
+      return !('imageMeta' in data) || (
+        data.imageMeta is map &&
+        data.imageMeta.keys().hasOnly(['assetId', 'prompt', 'aspectRatio', 'width', 'height']) &&
+        data.imageMeta.assetId is string && data.imageMeta.assetId.size() <= 128 &&
+        data.imageMeta.prompt is string && data.imageMeta.prompt.size() <= 2000 &&
+        data.imageMeta.aspectRatio is string && data.imageMeta.aspectRatio in ['1:1', '16:9', '4:3', '3:4', '9:16'] &&
+        (!('width' in data.imageMeta) || (data.imageMeta.width is number && data.imageMeta.width >= 64 && data.imageMeta.width <= 4096)) &&
+        (!('height' in data.imageMeta) || (data.imageMeta.height is number && data.imageMeta.height >= 64 && data.imageMeta.height <= 4096))
+      );
+    }
+
+    function isValidAttachmentNames(data) {
+      return !('attachmentNames' in data) || (
+        data.attachmentNames is list &&
+        data.attachmentNames.size() <= 20 &&
+        (data.attachmentNames.size() == 0 || (data.attachmentNames[0] is string && data.attachmentNames[0].size() <= 160))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'preferredName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.preferredName is string && data.preferredName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        isValidOptionalPhotoURL(data) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatProject(data, userId, chatId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'mode', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'title', 'mode', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == chatId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidMode(data.mode) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, chatId, messageId) {
+      return data.keys().hasAll(['id', 'ownerId', 'chatId', 'role', 'content', 'mode', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'chatId', 'role', 'content', 'mode', 'sources', 'visualEssence', 'imageMeta', 'attachmentNames', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.id == messageId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.chatId) &&
+        data.chatId == chatId &&
+        data.role is string && data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() <= 200000 &&
+        isValidMode(data.mode) &&
+        isValidSources(data) &&
+        isValidVisualEssence(data) &&
+        isValidImageMeta(data) &&
+        isValidAttachmentNames(data) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidArtifactFile(data, userId, chatId, fileId) {
+      return data.keys().hasAll(['id', 'ownerId', 'chatId', 'name', 'language', 'content', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'chatId', 'name', 'language', 'content', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == fileId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.chatId) &&
+        data.chatId == chatId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 128 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        data.content is string && data.content.size() <= 300000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function ownsParentChat(userId, chatId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)) &&
+        get(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      // PII isolation: strictly owner-only single-doc read; no list scraping.
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['preferredName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredName', 'photoURL', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /chats/{chatId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(chatId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(chatId) &&
+          isValidChatProject(incoming(), userId, chatId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(chatId) &&
+          isValidChatProject(incoming(), userId, chatId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'updatedAt'])
+          );
+        allow delete: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(chatId) &&
+          existing().ownerId == request.auth.uid;
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(chatId) && isValidId(messageId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerified() &&
+            isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(chatId) &&
+            isValidId(messageId) &&
+            isValidChatMessage(incoming(), userId, chatId, messageId) &&
+            incoming().createdAt == request.time &&
+            ownsParentChat(userId, chatId);
+          allow update: if isVerified() &&
+            isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(chatId) &&
+            isValidId(messageId) &&
+            isValidChatMessage(incoming(), userId, chatId, messageId) &&
+            incoming().id == existing().id &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().chatId == existing().chatId &&
+            incoming().role == existing().role &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'sources', 'visualEssence', 'imageMeta']) &&
+            ownsParentChat(userId, chatId);
+          allow delete: if isVerified() &&
+            isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(chatId) &&
+            isValidId(messageId) &&
+            existing().ownerId == request.auth.uid;
+        }
+
+        match /files/{fileId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(chatId) && isValidId(fileId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerified() &&
+            isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(chatId) &&
+            isValidId(fileId) &&
+            isValidArtifactFile(incoming(), userId, chatId, fileId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            ownsParentChat(userId, chatId);
+          allow update: if isVerified() &&
+            isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(chatId) &&
+            isValidId(fileId) &&
+            isValidArtifactFile(incoming(), userId, chatId, fileId) &&
+            incoming().id == existing().id &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().chatId == existing().chatId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'language', 'content', 'updatedAt'])
+            ) &&
+            ownsParentChat(userId, chatId);
+          allow delete: if isVerified() &&
+            isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(chatId) &&
+            isValidId(fileId) &&
+            existing().ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}
